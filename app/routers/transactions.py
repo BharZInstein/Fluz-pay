@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from app.database import get_db
-from app.models import User
+from app.models import TransactionStatus, TransactionType, User
 from app.schemas import (
     TransactionCreate, TransactionUpdate, TransactionResponse, 
     TransactionLogResponse, TransactionSummary, MessageResponse
@@ -15,19 +15,24 @@ router = APIRouter(prefix="/transactions", tags=["transactions"])
 
 
 @router.post("/", response_model=TransactionResponse)
-def create_transaction(
+async def create_transaction(
     transaction_data: TransactionCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Create a new transaction"""
     try:
         if transaction_data.amount <= 0:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Amount must be greater than 0"
             )
-        
+        if transaction_data.transaction_type == TransactionType.TRANSFER:
+            if not transaction_data.sender_account or not transaction_data.recipient_account:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Transfers require sender_account and recipient_account"
+                )
+
         transaction_service = TransactionService(db)
         transaction = transaction_service.create_transaction(current_user.id, transaction_data)
         
@@ -46,23 +51,40 @@ def create_transaction(
 
 
 @router.get("/", response_model=List[TransactionResponse])
-def get_transactions(
+async def get_transactions(
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
+    status_filter: Optional[TransactionStatus] = Query(None, alias="status"),
+    transaction_type: Optional[TransactionType] = None,
+    min_amount: Optional[float] = Query(None, ge=0),
+    max_amount: Optional[float] = Query(None, ge=0),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Get user's transactions with pagination"""
     try:
+        if min_amount is not None and max_amount is not None and min_amount > max_amount:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="min_amount cannot be greater than max_amount"
+            )
+
         transaction_service = TransactionService(db)
         transactions = transaction_service.get_user_transactions(
-            current_user.id, skip=skip, limit=limit
+            current_user.id,
+            skip=skip,
+            limit=limit,
+            status=status_filter,
+            transaction_type=transaction_type,
+            min_amount=min_amount,
+            max_amount=max_amount,
         )
         
         log_api_request("GET", "/transactions/", current_user.id, 200)
         
         return transactions
         
+    except HTTPException:
+        raise
     except Exception as e:
         log_error(e, "get_transactions")
         raise HTTPException(
@@ -72,11 +94,10 @@ def get_transactions(
 
 
 @router.get("/summary", response_model=TransactionSummary)
-def get_transaction_summary(
+async def get_transaction_summary(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Get transaction summary for the current user"""
     try:
         transaction_service = TransactionService(db)
         summary = transaction_service.get_transaction_summary(current_user.id)
@@ -94,12 +115,11 @@ def get_transaction_summary(
 
 
 @router.get("/{transaction_id}", response_model=TransactionResponse)
-def get_transaction(
+async def get_transaction(
     transaction_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Get a specific transaction by ID"""
     try:
         transaction_service = TransactionService(db)
         transaction = transaction_service.get_transaction(transaction_id, current_user.id)
@@ -125,13 +145,12 @@ def get_transaction(
 
 
 @router.put("/{transaction_id}", response_model=TransactionResponse)
-def update_transaction(
+async def update_transaction(
     transaction_id: int,
     update_data: TransactionUpdate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Update a transaction"""
     try:
         transaction_service = TransactionService(db)
         transaction = transaction_service.update_transaction(
@@ -159,12 +178,11 @@ def update_transaction(
 
 
 @router.delete("/{transaction_id}", response_model=MessageResponse)
-def delete_transaction(
+async def delete_transaction(
     transaction_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Delete (cancel) a transaction"""
     try:
         transaction_service = TransactionService(db)
         success = transaction_service.delete_transaction(transaction_id, current_user.id)
@@ -190,12 +208,11 @@ def delete_transaction(
 
 
 @router.get("/{transaction_id}/logs", response_model=List[TransactionLogResponse])
-def get_transaction_logs(
+async def get_transaction_logs(
     transaction_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Get logs for a specific transaction"""
     try:
         transaction_service = TransactionService(db)
         logs = transaction_service.get_transaction_logs(transaction_id, current_user.id)

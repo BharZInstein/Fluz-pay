@@ -1,10 +1,9 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr
 from typing import Optional, List
 from datetime import datetime
 from app.models import TransactionType, TransactionStatus
 
 
-# User Schemas
 class UserBase(BaseModel):
     username: str
     email: EmailStr
@@ -15,16 +14,19 @@ class UserCreate(UserBase):
     password: str
 
 
+class UserLogin(BaseModel):
+    username: str
+    password: str
+
+
 class UserResponse(UserBase):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
-    is_active: str
+    is_active: bool
     created_at: datetime
-    
-    class Config:
-        from_attributes = True
 
 
-# Transaction Schemas
 class TransactionBase(BaseModel):
     amount: float
     transaction_type: TransactionType
@@ -43,18 +45,19 @@ class TransactionUpdate(BaseModel):
 
 
 class TransactionResponse(TransactionBase):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     user_id: int
     status: TransactionStatus
     reference_id: str
     created_at: datetime
     updated_at: Optional[datetime] = None
-    
-    class Config:
-        from_attributes = True
 
 
 class TransactionLogResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     transaction_id: int
     action: str
@@ -62,12 +65,8 @@ class TransactionLogResponse(BaseModel):
     new_status: Optional[str] = None
     details: Optional[str] = None
     created_at: datetime
-    
-    class Config:
-        from_attributes = True
 
 
-# Auth Schemas
 class Token(BaseModel):
     access_token: str
     token_type: str
@@ -77,7 +76,6 @@ class TokenData(BaseModel):
     username: Optional[str] = None
 
 
-# Response Schemas
 class MessageResponse(BaseModel):
     message: str
     success: bool = True
@@ -89,3 +87,4 @@ class TransactionSummary(BaseModel):
     pending_transactions: int
     completed_transactions: int
     failed_transactions: int
+    cancelled_transactions: int
