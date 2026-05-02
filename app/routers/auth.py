@@ -1,11 +1,10 @@
 from datetime import timedelta
 from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import User
-from app.schemas import UserCreate, UserResponse, Token
-from app.auth import authenticate_user, create_access_token, get_password_hash
+from app.schemas import UserCreate, UserLogin, UserResponse, Token
+from app.auth import authenticate_user, create_access_token, get_current_user, get_password_hash
 from app.config import settings
 from app.logger import log_api_request, log_error
 
@@ -13,10 +12,8 @@ router = APIRouter(prefix="/auth", tags=["authentication"])
 
 
 @router.post("/register", response_model=UserResponse)
-def register(user_data: UserCreate, db: Session = Depends(get_db)):
-    """Register a new user"""
+async def register(user_data: UserCreate, db: Session = Depends(get_db)):
     try:
-        # Check if user already exists
         existing_user = db.query(User).filter(
             (User.username == user_data.username) | (User.email == user_data.email)
         ).first()
@@ -27,7 +24,6 @@ def register(user_data: UserCreate, db: Session = Depends(get_db)):
                 detail="Username or email already registered"
             )
         
-        # Create new user
         hashed_password = get_password_hash(user_data.password)
         user = User(
             username=user_data.username,
@@ -55,10 +51,9 @@ def register(user_data: UserCreate, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=Token)
-def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
-    """Login and get access token"""
+async def login(credentials: UserLogin, db: Session = Depends(get_db)):
     try:
-        user = authenticate_user(db, form_data.username, form_data.password)
+        user = authenticate_user(db, credentials.username, credentials.password)
         if not user:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
@@ -86,8 +81,7 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
 
 
 @router.get("/me", response_model=UserResponse)
-def get_current_user_info(current_user: User = Depends(get_current_user)):
-    """Get current user information"""
+async def get_current_user_info(current_user: User = Depends(get_current_user)):
     try:
         log_api_request("GET", "/auth/me", current_user.id, 200)
         return current_user

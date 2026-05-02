@@ -2,7 +2,6 @@ import structlog
 import logging
 from app.config import settings
 
-# Configure structlog
 structlog.configure(
     processors=[
         structlog.stdlib.filter_by_level,
@@ -21,7 +20,6 @@ structlog.configure(
     cache_logger_on_first_use=True,
 )
 
-# Configure standard logging
 logging.basicConfig(
     format="%(message)s",
     stream=open("payflow.log", "a"),
@@ -33,7 +31,6 @@ logger = structlog.get_logger()
 
 def log_transaction_action(transaction_id: int, action: str, details: str = None, 
                           old_status: str = None, new_status: str = None):
-    """Log a transaction action"""
     logger.info(
         "Transaction action",
         transaction_id=transaction_id,
@@ -45,7 +42,6 @@ def log_transaction_action(transaction_id: int, action: str, details: str = None
 
 
 def log_error(error: Exception, context: str = None):
-    """Log an error with context"""
     logger.error(
         "Application error",
         error=str(error),
@@ -55,7 +51,6 @@ def log_error(error: Exception, context: str = None):
 
 
 def log_api_request(method: str, path: str, user_id: int = None, status_code: int = None):
-    """Log API requests"""
     logger.info(
         "API request",
         method=method,
