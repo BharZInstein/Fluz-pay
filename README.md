@@ -1,6 +1,6 @@
-# PayFlow
+# Fluzpay
 
-PayFlow is a small FastAPI service for authenticated transaction management. It handles user registration/login, JWT-protected transaction CRUD, transaction filtering, summary totals, and audit logs for lifecycle changes.
+Fluzpay is a small FastAPI service for authenticated transaction management. It handles user registration/login, JWT-protected transaction CRUD, transaction filtering, summary totals, and audit logs for lifecycle changes.
 
 It is intentionally simple: one API service, one relational database, and a thin service layer where transaction rules live.
 
