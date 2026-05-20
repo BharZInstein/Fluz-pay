@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import and_, func
 from typing import List, Optional
-from datetime import datetime
+from datetime import datetime, timezone
 import uuid
 from app.models import Transaction, TransactionLog, TransactionStatus, TransactionType
 from app.schemas import TransactionCreate, TransactionUpdate, TransactionSummary
@@ -94,7 +94,7 @@ class TransactionService:
             if update_data.description is not None:
                 transaction.description = update_data.description
             
-            transaction.updated_at = datetime.utcnow()
+            transaction.updated_at = datetime.now(timezone.utc)
             
             self.db.commit()
             self.db.refresh(transaction)
@@ -103,14 +103,14 @@ class TransactionService:
                 transaction.id,
                 "updated",
                 f"Status changed from {old_status} to {transaction.status}",
-                old_status=str(old_status),
-                new_status=str(transaction.status)
+                old_status=old_status.value,
+                new_status=transaction.status.value
             )
             
             log_transaction_action(
                 transaction.id, 
                 "updated", 
-                f"Status: {old_status} -> {transaction.status}"
+                f"Status: {old_status.value} -> {transaction.status.value}"
             )
             
             return transaction
@@ -128,7 +128,7 @@ class TransactionService:
             
             old_status = transaction.status
             transaction.status = TransactionStatus.CANCELLED
-            transaction.updated_at = datetime.utcnow()
+            transaction.updated_at = datetime.now(timezone.utc)
             
             self.db.commit()
             
@@ -136,8 +136,8 @@ class TransactionService:
                 transaction.id,
                 "cancelled",
                 "Transaction cancelled",
-                old_status=str(old_status),
-                new_status="cancelled"
+                old_status=old_status.value,
+                new_status=TransactionStatus.CANCELLED.value
             )
             
             log_transaction_action(transaction.id, "cancelled")
@@ -200,7 +200,10 @@ class TransactionService:
             
             return self.db.query(TransactionLog).filter(
                 TransactionLog.transaction_id == transaction_id
-            ).order_by(TransactionLog.created_at.desc()).all()
+            ).order_by(
+                TransactionLog.created_at.desc(),
+                TransactionLog.id.desc(),
+            ).all()
             
         except Exception as e:
             log_error(e, "get_transaction_logs")

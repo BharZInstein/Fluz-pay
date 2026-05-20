@@ -19,7 +19,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -32,7 +32,7 @@ app.include_router(transactions.router)
 @app.get("/")
 async def root():
     return {
-        "message": "PayFlow Transaction Management Service",
+        "message": "PayFlow transaction API",
         "version": "1.0.0",
         "docs": "/docs",
         "status": "running"
@@ -41,7 +41,7 @@ async def root():
 
 @app.get("/health")
 async def health_check():
-    return {"status": "healthy", "service": "payflow"}
+    return {"status": "healthy", "service": "payflow", "version": "1.0.0"}
 
 
 @app.exception_handler(HTTPException)

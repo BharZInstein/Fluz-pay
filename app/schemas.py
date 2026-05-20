@@ -1,4 +1,5 @@
 from pydantic import BaseModel, ConfigDict, EmailStr
+from pydantic import Field, model_validator
 from typing import Optional, List
 from datetime import datetime
 from app.models import TransactionType, TransactionStatus
@@ -11,7 +12,7 @@ class UserBase(BaseModel):
 
 
 class UserCreate(UserBase):
-    password: str
+    password: str = Field(min_length=8)
 
 
 class UserLogin(BaseModel):
@@ -28,11 +29,18 @@ class UserResponse(UserBase):
 
 
 class TransactionBase(BaseModel):
-    amount: float
+    amount: float = Field(gt=0)
     transaction_type: TransactionType
     description: Optional[str] = None
     recipient_account: Optional[str] = None
     sender_account: Optional[str] = None
+
+    @model_validator(mode="after")
+    def validate_transfer_accounts(self):
+        if self.transaction_type == TransactionType.TRANSFER:
+            if not self.sender_account or not self.recipient_account:
+                raise ValueError("Transfers require sender_account and recipient_account")
+        return self
 
 
 class TransactionCreate(TransactionBase):
