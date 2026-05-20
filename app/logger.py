@@ -1,5 +1,8 @@
-import structlog
 import logging
+import sys
+
+import structlog
+
 from app.config import settings
 
 structlog.configure(
@@ -22,7 +25,8 @@ structlog.configure(
 
 logging.basicConfig(
     format="%(message)s",
-    stream=open("payflow.log", "a"),
+    filename=settings.log_file,
+    stream=None if settings.log_file else sys.stdout,
     level=getattr(logging, settings.log_level.upper()),
 )
 
